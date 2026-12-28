@@ -31,7 +31,7 @@ class Booking(Base):
   end_date: Mapped[date] = mapped_column(Date, nullable=False)
   total_price: Mapped[Decimal] = mapped_column(Numeric, nullable=False)
   
-Base.metadata.create_all()
+Base.metadata.create_all(bind=engine)
 
 class CreateRoom(BaseModel):
   title: str
@@ -44,3 +44,34 @@ class CreateBooking(BaseModel):
   end_date: date
   total_price: Decimal
   
+app = FastAPI(title='Room Booking App')
+
+def db_create():
+  db = SessionLocal()
+  try:
+    yield db
+  finally:
+    db.close()
+  
+@app.get('/rooms')
+def get_rooms(db: Session = Depends(db_create)):
+  rooms = db.query(Room).all()
+  
+  return rooms
+
+@app.post('/rooms')
+def add_romm(room: CreateRoom, db: Session = Depends(db_create)):
+  new_room = Room(**room.model_dump())
+  
+  db.add(new_room)
+  db.commit()
+  db.refresh(new_room)
+
+@app.get('/rooms/{room_id}')
+def get_room(room_id: int, db: Session = Depends(db_create)):
+  room = db.query(Room).filter(Room.id == room_id).first()
+  
+  if room is None:
+    raise HTTPException(status_code=404, detail='Room not found')
+  
+  return room
