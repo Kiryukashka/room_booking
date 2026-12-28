@@ -1,5 +1,6 @@
 from fastapi import FastAPI, Depends, HTTPException
-from sqlalchemy import create_engine, Numeric, ForeignKey
+from datetime import date
+from sqlalchemy import create_engine, Numeric, ForeignKey, Date
 from sqlalchemy.orm import Mapped, mapped_column, Session, sessionmaker, DeclarativeBase
 from decimal import Decimal
 from pydantic import BaseModel
@@ -25,5 +26,21 @@ class Booking(Base):
   __tablename__ = 'bookings'
   
   id: Mapped[int] = mapped_column(primary_key=True)
-  room_id: Mapped[int] = mapped_column(ForeignKey('rooms.id', ondelete="CASCADE"), nullable=False)
-  start_date: Mapped[int] = mapped_column()
+  room_id: Mapped[int] = mapped_column(ForeignKey('rooms.id', ondelete="CASCADE", nullable=False))
+  start_date: Mapped[date] = mapped_column(Date, nullable=False)
+  end_date: Mapped[date] = mapped_column(Date, nullable=False)
+  total_price: Mapped[Decimal] = mapped_column(Numeric, nullable=False)
+  
+Base.metadata.create_all()
+
+class CreateRoom(BaseModel):
+  title: str
+  price_per_night: Decimal
+  capacity: int
+  
+class CreateBooking(BaseModel):
+  room_id: int
+  start_date: date
+  end_date: date
+  total_price: Decimal
+  
