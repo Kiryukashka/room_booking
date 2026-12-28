@@ -26,7 +26,7 @@ class Booking(Base):
   __tablename__ = 'bookings'
   
   id: Mapped[int] = mapped_column(primary_key=True)
-  room_id: Mapped[int] = mapped_column(ForeignKey('rooms.id', ondelete="CASCADE", nullable=False))
+  room_id: Mapped[int] = mapped_column(ForeignKey('rooms.id', ondelete="CASCADE"), nullable=False)
   start_date: Mapped[date] = mapped_column(Date, nullable=False)
   end_date: Mapped[date] = mapped_column(Date, nullable=False)
   total_price: Mapped[Decimal] = mapped_column(Numeric, nullable=False)
@@ -42,7 +42,6 @@ class CreateBooking(BaseModel):
   room_id: int
   start_date: date
   end_date: date
-  total_price: Decimal
   
 app = FastAPI(title='Room Booking App')
 
@@ -66,6 +65,8 @@ def add_romm(room: CreateRoom, db: Session = Depends(db_create)):
   db.add(new_room)
   db.commit()
   db.refresh(new_room)
+  
+  return new_room
 
 @app.get('/rooms/{room_id}')
 def get_room(room_id: int, db: Session = Depends(db_create)):
@@ -75,3 +76,40 @@ def get_room(room_id: int, db: Session = Depends(db_create)):
     raise HTTPException(status_code=404, detail='Room not found')
   
   return room
+
+@app.post('/bookings')
+def add_booking(booking: CreateBooking, db: Session = Depends(db_create)):
+  room = db.query(Room).filter(Room.id == booking.room_id).first()
+  new_booking = Booking(**booking.model_dump())
+  
+  if room is None:
+    raise HTTPException(status_code=404, detail='Room not found')
+  
+  booking_days = new_booking.end_date - new_booking.start_date
+  total_price = room.price_per_night * booking_days.days
+  
+  new_booking.total_price = total_price
+  
+  db.add(new_booking)
+  db.commit()
+  db.refresh(new_booking)
+  
+  return new_booking
+
+@app.get('/bookings')
+def get_bookings(db: Session = Depends(db_create)):
+  bookings = db.query(Booking).all()
+  
+  return bookings
+
+@app.delete('/bookings/{booking_id}')
+def delete_booking(booking_id: int, db: Session = Depends(db_create)):
+  booking = db.query(Booking).filter(Booking.id == booking_id).first()
+  
+  if booking is None:
+    raise HTTPException(status_code=404, detail='Booking not found')
+  
+  db.delete(booking)
+  db.commit()
+  
+  return {'message': 'Booking deleted'}
