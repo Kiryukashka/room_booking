@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import HTTPException
 
 from app.models.booking import Booking
@@ -6,6 +8,25 @@ from app.schemas.booking import CreateBooking
 
 from sqlalchemy.orm import Session
 
+def check_existing_booking(
+  booking: CreateBooking,
+  db: Session
+):
+  existing_booking = db.query(Booking).filter(
+    Booking.room_id == booking.room_id,
+    Booking.start_date < booking.end_date,
+    Booking.end_date > booking.start_date
+  ).first()
+  
+  return existing_booking
+
+def calculate_booking_price(room: Room, start_date, end_date):
+  booking_days = (end_date - start_date).days
+  total_price = room.price_per_night * booking_days
+  
+  return total_price
+
+
 
 def add_booking(booking: CreateBooking, db: Session):
   room = db.query(Room).filter(Room.id == booking.room_id).first()  
@@ -13,11 +34,7 @@ def add_booking(booking: CreateBooking, db: Session):
   if room is None:
     raise HTTPException(status_code=404, detail='Room not found')
   
-  existing_booking = db.query(Booking).filter(
-    Booking.room_id == booking.room_id,
-    Booking.start_date < booking.end_date,
-    Booking.end_date > booking.start_date
-  ).first()
+  existing_booking = check_existing_booking(booking, db)
   
   if existing_booking:
     raise HTTPException(status_code=400, detail='Room is already booked')
@@ -25,8 +42,11 @@ def add_booking(booking: CreateBooking, db: Session):
   if booking.end_date <= booking.start_date:
     raise HTTPException(status_code=400, detail='Invalid booking dates')
   
-  booking_days = booking.end_date - booking.start_date
-  total_price = room.price_per_night * booking_days.days
+  total_price = calculate_booking_price(
+    room,
+    booking.start_date,
+    booking.end_date
+  )
   
   new_booking = Booking(**booking.model_dump(), total_price = total_price)
 
